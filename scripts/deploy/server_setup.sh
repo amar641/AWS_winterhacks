@@ -82,7 +82,6 @@ cat <<DONE
 [setup] Done. Log out and back in once (so the docker group applies), then, from the repo:
 
   eval "\$(scripts/demo/chain_env.sh)"     # only if the chain keys are in ~/vyoma-keys
-  eval "\$(scripts/demo/arkiv_env.sh)"
   setsid nohup scripts/demo/host.sh --name "Vyomanaut" --server $IP ${DOMAIN:+--domain $DOMAIN }>~/host.log 2>&1 </dev/null &
   tail -f ~/host.log
 

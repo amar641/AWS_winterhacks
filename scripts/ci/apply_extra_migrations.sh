@@ -15,7 +15,7 @@
 #
 # Number ownership for the hackathon build (see migrations/README.md):
 #   002  chain / payments feature
-#   003  Arkiv mirror feature
+#   003  optional mirror feature
 #
 # Two files carrying the same number is a hard error. It is exactly what two
 # feature branches produce when both claim the next free number, and failing

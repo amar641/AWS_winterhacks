@@ -58,7 +58,7 @@ const AppPackage = "org.vyomanaut.provider"
 
 // DefaultReleaseBase is where downloads come from when the coordinator has no
 // local copy.
-const DefaultReleaseBase = "https://github.com/vyomanaut-labs/Vyomanaut_For_ETH/releases/latest/download"
+const DefaultReleaseBase = "https://github.com/amar641/AWS_winterhacks/releases/latest/download"
 
 // DefaultRelayPort is the port cmd/relay listens on by default.
 const DefaultRelayPort = "30300"

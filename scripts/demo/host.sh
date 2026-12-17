@@ -17,7 +17,6 @@
 #   --providers N local providers to start (default 7)
 #   --advertise-host IP  this machine's address for its own providers (default: autodetect)
 #
-# Chains: run `eval "$(scripts/demo/chain_env.sh)"` and `eval "$(scripts/demo/arkiv_env.sh)"`
 # in the same terminal first; this script passes them through untouched. A RocksDB build
 # environment (CGO_LDFLAGS with -lrocksdb) is kept; otherwise the pure-Go engine is used.
 #   --stop        stop everything

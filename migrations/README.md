@@ -62,7 +62,7 @@ number up front instead of racing for "the next one":
 | Number | Owner |
 |---|---|
 | 002 | chain / payments feature |
-| 003 | Arkiv mirror feature |
+| 003 | optional mirror feature |
 | 004 | chain / payments feature (on-chain refunds) |
 | 005 | open network: providers may declare 1 GB |
 | 006 onward | next free number |
