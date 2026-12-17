@@ -15,9 +15,11 @@ Built for **AWS Winter Hacks** (WeMakeDevs and AWS Builder Center, 17 to 20 Dece
 ## Background
 
 This project builds on Vyomanaut, the decentralised storage network the author, Amaresh Singh,
-wrote before the event. The storage building blocks (encryption, erasure coding and network
-profiles) were brought into this repository from that earlier work and are the first commits.
-Everything else listed under "Built during the event" was written between 17 and 20 December 2026.
+wrote before the event. The storage network itself (encryption, erasure coding, the provider
+daemon, the coordinator, the owner client and the join desk) comes from that earlier work and
+makes up the first commits of this repository. The Android provider app and the blockchain layer
+(payout escrow and public audit records) of that earlier work are not part of this repository yet.
+Everything listed under "Built during the event" was written between 17 and 20 December 2026.
 
 ## Built during the event
 
@@ -25,7 +27,25 @@ Updated with every commit.
 
 | What | Status |
 | --- | --- |
-| Repository set up around the storage building blocks | Done |
+| Storage engine defaults to the pure-Go engine on Linux, macOS and Windows, so the network builds without a C toolchain or RocksDB | Done |
+| Coordinator and join desk run without any blockchain dependency | Done |
+| S3-compatible gateway, so the AWS CLI can store files on the network | Planned |
+| AWS deployment (EC2, RDS, SAM template) | Planned |
+| S3 intake bucket that tiers new objects onto the network, with CloudWatch metrics | Planned |
+| Chain confirmation layer for payouts and audit logs | Planned |
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `cmd/provider` | Provider daemon that stores pieces and answers audits |
+| `cmd/relay` | Relay so devices behind home routers and college firewalls can connect |
+| `cmd/microservice` | Coordinator: placement, audits, repair, ledger, join desk |
+| `cmd/client` | Command-line data owner |
+| `cmd/operator` | Operator tool for the coordinator |
+| `internal/` | Libraries: crypto, erasure, storage, p2p, audit, repair, client, API, join desk |
+| `migrations/`, `deployments/` | Postgres schema, local and server compose files |
+| `scripts/demo/` | One-command scripts to host a network and join devices |
 
 ## Build and test
 
