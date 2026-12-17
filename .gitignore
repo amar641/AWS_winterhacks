@@ -1,18 +1,25 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# Binaries and build output
+/bin/
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
 
-# Other files and folders
-.settings/
+# Go
+/vendor/
+go.work
+go.work.sum
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# Local data, keys and secrets
+.env
+*.key
+.vyomanaut*/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
