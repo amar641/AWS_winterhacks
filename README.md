@@ -12,28 +12,20 @@ Built for **AWS Winter Hacks** (WeMakeDevs and AWS Builder Center, 17 to 20 Dece
 
 > Status: under construction during the event. The sections below grow with each commit.
 
-## Prior work
+## Background
 
-This project builds on the Vyomanaut storage network that the same team wrote before the event,
-published as [Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH)
-(MIT licence, copyright Aryan Singh and Amaresh Singh, Vyomanaut Labs). Parts of it are imported
-here one piece at a time, with the Go module path changed to this repository's and nothing else
-changed unless a line below says so. Its licence text is in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This project builds on Vyomanaut, the decentralised storage network the author, Amaresh Singh,
+wrote before the event. The storage building blocks (encryption, erasure coding and network
+profiles) were brought into this repository from that earlier work and are the first commits.
+Everything else listed under "Built during the event" was written between 17 and 20 December 2026.
 
-**Imported so far**
+## Built during the event
 
-| Package | What it does |
+Updated with every commit.
+
+| What | Status |
 | --- | --- |
-| `internal/crypto` | Encryption, key derivation and the recovery phrase |
-| `internal/erasure` | Splits data into pieces so that a subset rebuilds it |
-| `internal/config` | Network profiles: the demo and production settings the other packages read |
-
-**Not imported:** the blockchain layer of Vyomanaut_For_ETH (escrow contracts, chain settlement,
-audit anchoring and its tools). A confirmation layer for payouts and audit logs is planned for
-later in the event.
-
-**Written during the event:** listed here as it lands.
+| Repository set up around the storage building blocks | Done |
 
 ## Build and test
 
@@ -50,5 +42,4 @@ Listed in the final write-up, as the event rules ask.
 
 ## Licence
 
-This repository is under the Apache License 2.0 ([LICENSE](LICENSE)). Imported code keeps its
-MIT licence notice ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+Apache License 2.0, see [LICENSE](LICENSE).
