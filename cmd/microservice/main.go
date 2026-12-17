@@ -82,6 +82,7 @@ type app struct {
 	viewRefreshDB *sql.DB
 	profile       config.NetworkProfile
 	httpServer    *http.Server
+	s3Server      *http.Server
 	p2pHost       p2p.Host
 	cancel        context.CancelFunc
 
@@ -105,6 +106,13 @@ func (a *app) shutdown() {
 		defer cancel()
 		if err := a.httpServer.Shutdown(shutdownCtx); err != nil {
 			log.Printf("[SHUTDOWN] http server: %v", err)
+		}
+	}
+	if a.s3Server != nil {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := a.s3Server.Shutdown(shutdownCtx); err != nil {
+			log.Printf("[SHUTDOWN] s3 gateway: %v", err)
 		}
 	}
 	if a.otpSenderCloser != nil {
@@ -518,6 +526,9 @@ func runMicroservice(ctx context.Context, cfg startupConfig) (*app, error) {
 		// The desk's own data owner, so the host can upload from a browser.
 		// It calls this coordinator over loopback like any other client.
 		joinCfg.Owner = deskowner.New(selfURL(cfg.HTTPListenAddr), deskOwnerDir(), profile, joinDesk)
+	}
+	if deskOwner, ok := joinCfg.Owner.(*deskowner.Owner); ok {
+		a.s3Server = startS3Gateway(deskOwner)
 	}
 	httpServer := &http.Server{Addr: cfg.HTTPListenAddr, Handler: joinpage.Handler(router, joinCfg)}
 	a.httpServer = httpServer
