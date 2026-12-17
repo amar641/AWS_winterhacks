@@ -29,9 +29,9 @@ Updated with every commit.
 | --- | --- |
 | Storage engine defaults to the pure-Go engine on Linux, macOS and Windows, so the network builds without a C toolchain or RocksDB | Done |
 | Coordinator and join desk run without any blockchain dependency | Done |
-| S3-compatible gateway, so the AWS CLI can store files on the network | Planned |
-| AWS deployment (EC2, RDS, SAM template) | Planned |
-| S3 intake bucket that tiers new objects onto the network, with CloudWatch metrics | Planned |
+| S3-compatible gateway (SigV4, PUT/GET/HEAD/DELETE/list), checked with the AWS CLI against an in-memory backend; live-network run pending | Done |
+| AWS deployment (EC2, RDS, SAM template) | Written, not yet deployed |
+| S3 intake bucket with a Lambda that tiers new objects onto the network, CloudWatch dashboard and alarm | Written, not yet deployed |
 | Chain confirmation layer for payouts and audit logs | Planned |
 
 ## Layout
@@ -44,7 +44,8 @@ Updated with every commit.
 | `cmd/client` | Command-line data owner |
 | `cmd/operator` | Operator tool for the coordinator |
 | `internal/` | Libraries: crypto, erasure, storage, p2p, audit, repair, client, API, join desk |
-| `migrations/`, `deployments/` | Postgres schema, local and server compose files |
+| `internal/s3gw` | S3-compatible gateway in front of the network |
+| `migrations/`, `deployments/` | Postgres schema, compose files, AWS template and Lambda (`deployments/aws`) |
 | `scripts/demo/` | One-command scripts to host a network and join devices |
 
 ## Build and test
