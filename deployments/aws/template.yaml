@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Winter on my device - the Vyomanaut storage network on AWS (gateway host, RDS Postgres, S3 intake tier, CloudWatch)
+
+Parameters:
+  KeyPairName: {Type: AWS::EC2::KeyPair::KeyName, Description: SSH key pair for the gateway host}
+  AdminCidr: {Type: String, Default: 0.0.0.0/0, Description: Who may SSH (use your own IP/32)}
+  InstanceType: {Type: String, Default: t3.small}
+  DbPassword: {Type: String, NoEcho: true, MinLength: 12}
+  GatewayAccessKey: {Type: String, Default: winterkey}
+  GatewaySecretKey: {Type: String, NoEcho: true, MinLength: 16}
+  GatewayBucket: {Type: String, Default: winter}
+  VpcId: {Type: AWS::EC2::VPC::Id}
+  SubnetIds: {Type: "List<AWS::EC2::Subnet::Id>", Description: "At least two subnets in the VPC (different zones)"}
+  LatestAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  GatewaySecret:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub /${AWS::StackName}/gateway-secret
+      Type: String
+      Value: !Ref GatewaySecretKey
+
+  HostSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Coordinator, relay, S3 gateway
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr}
+        - {IpProtocol: tcp, FromPort: 8080, ToPort: 8080, CidrIp: 0.0.0.0/0}   # coordinator and join page
+        - {IpProtocol: tcp, FromPort: 8090, ToPort: 8090, CidrIp: 0.0.0.0/0}   # relay
+        - {IpProtocol: tcp, FromPort: 30300, ToPort: 30300, CidrIp: 0.0.0.0/0} # p2p
+        - {IpProtocol: tcp, FromPort: 9000, ToPort: 9000, CidrIp: 0.0.0.0/0}   # S3 gateway (signed requests only)
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Postgres from the gateway host only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !GetAtt HostSecurityGroup.GroupId}
+
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties: {DBSubnetGroupDescription: network db, SubnetIds: !Ref SubnetIds}
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      DBName: vyomanaut
+      MasterUsername: vyoma
+      MasterUserPassword: !Ref DbPassword
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!GetAtt DbSecurityGroup.GroupId]
+      PubliclyAccessible: false
+
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy]
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref HostRole]}
+
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmi
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      IamInstanceProfile: !Ref HostProfile
+      SubnetId: !Select [0, !Ref SubnetIds]
+      SecurityGroupIds: [!GetAtt HostSecurityGroup.GroupId]
+      BlockDeviceMappings: [{DeviceName: /dev/sda1, Ebs: {VolumeSize: 30, VolumeType: gp3}}]
+      Tags: [{Key: Name, Value: winter-on-my-device-host}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # Writes the settings the coordinator reads; deployments/aws/README.md has the rest of the steps.
+          mkdir -p /etc/vyomanaut
+          cat > /etc/vyomanaut/env <<ENV
+          PGHOST=${Database.Endpoint.Address}
+          PGPORT=5432
+          PGUSER=vyoma
+          PGMIGRATORUSER=vyoma
+          PGPASSWORD=${DbPassword}
+          PGDATABASE=vyomanaut
+          PGSSLMODE=require
+          VYOMANAUT_S3_ADDR=:9000
+          VYOMANAUT_S3_ACCESS_KEY=${GatewayAccessKey}
+          VYOMANAUT_S3_SECRET_KEY=${GatewaySecretKey}
+          ENV
+          chmod 600 /etc/vyomanaut/env
+
+  # Intake bucket: drop a file here and a Lambda moves it onto the network.
+  IntakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${AWS::StackName}-intake-${AWS::AccountId}  # use a lowercase stack name
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-tiered-copies
+            Status: Enabled
+            TagFilters: [{Key: tiered, Value: "true"}]
+            ExpirationInDays: 1
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - {Event: "s3:ObjectCreated:*", Function: !GetAtt TierFunction.Arn}
+    DependsOn: TierPermission
+
+  TierFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Handler: tier.handler
+      CodeUri: lambda/
+      Timeout: 300
+      MemorySize: 512
+      Environment:
+        Variables:
+          GATEWAY_URL: !Sub http://${Host.PublicIp}:9000
+          GATEWAY_ACCESS_KEY: !Ref GatewayAccessKey
+          GATEWAY_SECRET_PARAM: !Ref GatewaySecret
+          GATEWAY_BUCKET: !Ref GatewayBucket
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: !Sub "${AWS::StackName}/gateway-secret"
+        - Statement:
+            - Effect: Allow
+              Action: ["s3:GetObject", "s3:PutObjectTagging"]
+              Resource: !Sub "arn:aws:s3:::${AWS::StackName}-intake-${AWS::AccountId}/*"
+  TierPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TierFunction
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+
+  TierFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-tier-failed
+      Namespace: WinterOnMyDevice
+      MetricName: TierFailed
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${AWS::StackName}
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Objects and bytes moved onto the network","region":"${AWS::Region}","stat":"Sum","period":300,
+            "metrics":[["WinterOnMyDevice","ObjectsTiered"],[".","BytesTiered",{"yAxis":"right"}],[".","TierFailed"]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Seconds per object","region":"${AWS::Region}","stat":"Average","period":300,
+            "metrics":[["WinterOnMyDevice","TierSeconds"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Gateway host CPU","region":"${AWS::Region}","stat":"Average","period":300,
+            "metrics":[["AWS/EC2","CPUUtilization","InstanceId","${Host}"]]}}]}
+
+Outputs:
+  HostIp: {Value: !GetAtt Host.PublicIp}
+  GatewayUrl: {Value: !Sub "http://${Host.PublicIp}:9000"}
+  IntakeBucketName: {Value: !Ref IntakeBucket}
+  DashboardUrl: {Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}"}
