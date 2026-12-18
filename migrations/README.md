@@ -26,6 +26,12 @@ never commit passwords. The migration aborts if either role has `SUPERUSER` or
 `BYPASSRLS`. MV refresh, partition creation, and archival all run as
 `vyomanaut_migrator`.
 
+On a managed Postgres such as Amazon RDS the admin login runs the migrations and
+is neither a superuser nor `BYPASSRLS`. `006_migrator_read_policies.sql` then
+gives it a `SELECT`-only policy on each `FORCE` RLS table, so views it owns and
+the materialised views it refreshes still see every row. Where the migrator is a
+superuser or `BYPASSRLS` the file does nothing.
+
 ## Partitioning & archival (ADR-033)
 
 `audit_receipts` is `PARTITION BY RANGE (server_challenge_ts)` with a `DEFAULT`
