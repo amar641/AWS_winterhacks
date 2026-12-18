@@ -22,5 +22,9 @@ for _ in $(seq 1 30); do
 done
 [[ -n "$IP" ]] || { echo "[aws_start] no public IPv4 from instance metadata" >&2; exit 1; }
 
+# Every start resets the database, so the desk owner and the S3 gateway's bucket index from the
+# last run point at nothing. Clear them, so the desk asks for a fresh owner setup straight away.
+rm -rf "${VYOMANAUT_DESK_OWNER_DIR:-${TMPDIR:-/tmp}/vyomanaut-desk-owner}"
+
 exec scripts/demo/host.sh --external-db --server "$IP" \
   --name "${VYOMANAUT_NETWORK_NAME:-Winter on my device}" --providers "${VYOMANAUT_PROVIDERS:-7}"
