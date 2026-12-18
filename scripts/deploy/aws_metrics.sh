@@ -11,12 +11,19 @@ DB="${VYOMANAUT_DEMO_DATABASE:-vyomanaut_demo}"
 q() { PGPASSWORD="$PGMIGRATORPASSWORD" PGCONNECT_TIMEOUT=5 psql -h "$PGHOST" -p "${PGPORT:-5432}" \
         -U "$PGMIGRATORUSER" -d "$DB" -Atqc "$1" 2>/dev/null; }
 
-row="$(q "SELECT
+# A file counts once its fragments sit on devices; an upload that failed part way
+# leaves a files row with no fragments, which is not counted.
+row="$(q "WITH stored AS (
+  SELECT f.original_size_bytes FROM files f
+  WHERE f.status = 'ACTIVE' AND EXISTS (
+    SELECT 1 FROM segments s JOIN chunk_assignments ca ON ca.segment_id = s.segment_id
+    WHERE s.file_id = f.file_id AND ca.status = 'ACTIVE'))
+SELECT
   (SELECT count(*) FROM providers WHERE status = 'ACTIVE'),
   (SELECT count(*) FROM providers WHERE status = 'VETTING'),
   (SELECT count(*) FROM providers WHERE status = 'DEPARTED'),
-  (SELECT count(*) FROM files WHERE status = 'ACTIVE'),
-  (SELECT coalesce(sum(original_size_bytes), 0) FROM files WHERE status = 'ACTIVE'),
+  (SELECT count(*) FROM stored),
+  (SELECT coalesce(sum(original_size_bytes), 0) FROM stored),
   (SELECT count(*) FROM owners)")" || true
 if [[ -z "$row" ]]; then echo "[metrics] network database not ready yet"; exit 0; fi
 IFS='|' read -r active vetting departed files bytes owners <<<"$row"
