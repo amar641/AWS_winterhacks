@@ -104,6 +104,15 @@ Resources:
           ENV
           chmod 600 /etc/vyomanaut/env
 
+  # A fixed public address: survives a stop/start, so the join page, the gateway URL
+  # and the Lambda below keep working after a restart. Free while attached to a running host.
+  HostAddress:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Host
+      Tags: [{Key: Name, Value: winter-on-my-device-host}]
+
   # Intake bucket: drop a file here and a Lambda moves it onto the network.
   IntakeBucket:
     Type: AWS::S3::Bucket
@@ -131,7 +140,7 @@ Resources:
       MemorySize: 512
       Environment:
         Variables:
-          GATEWAY_URL: !Sub http://${Host.PublicIp}:9000
+          GATEWAY_URL: !Sub http://${HostAddress}:9000
           GATEWAY_ACCESS_KEY: !Ref GatewayAccessKey
           GATEWAY_SECRET_PARAM: !Ref GatewaySecret
           GATEWAY_BUCKET: !Ref GatewayBucket
@@ -173,11 +182,18 @@ Resources:
             "metrics":[["WinterOnMyDevice","ObjectsTiered"],[".","BytesTiered",{"yAxis":"right"}],[".","TierFailed"]]}},
           {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Seconds per object","region":"${AWS::Region}","stat":"Average","period":300,
             "metrics":[["WinterOnMyDevice","TierSeconds"]]}},
-          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Gateway host CPU","region":"${AWS::Region}","stat":"Average","period":300,
-            "metrics":[["AWS/EC2","CPUUtilization","InstanceId","${Host}"]]}}]}
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Devices on the network","region":"${AWS::Region}","stat":"Maximum","period":60,
+            "metrics":[["WinterOnMyDevice","ActiveProviders"],[".","VettingProviders"],[".","DepartedProviders"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Files kept on devices","region":"${AWS::Region}","stat":"Maximum","period":60,
+            "metrics":[["WinterOnMyDevice","FilesStored"],[".","BytesStored",{"yAxis":"right"}],[".","Owners"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"Gateway host CPU","region":"${AWS::Region}","stat":"Average","period":300,
+            "metrics":[["AWS/EC2","CPUUtilization","InstanceId","${Host}"]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"RDS (coordinator database)","region":"${AWS::Region}","stat":"Average","period":60,
+            "metrics":[["AWS/RDS","DatabaseConnections","DBInstanceIdentifier","${Database}"],[".","CPUUtilization",".",".",{"yAxis":"right"}]]}}]}
 
 Outputs:
-  HostIp: {Value: !GetAtt Host.PublicIp}
-  GatewayUrl: {Value: !Sub "http://${Host.PublicIp}:9000"}
+  HostIp: {Value: !Ref HostAddress}
+  GatewayUrl: {Value: !Sub "http://${HostAddress}:9000"}
+  JoinPage: {Value: !Sub "http://${HostAddress}:8080/join"}
   IntakeBucketName: {Value: !Ref IntakeBucket}
   DashboardUrl: {Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${AWS::StackName}"}
