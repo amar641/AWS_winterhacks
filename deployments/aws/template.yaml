@@ -105,7 +105,8 @@ Resources:
           chmod 600 /etc/vyomanaut/env
 
   # A fixed public address: survives a stop/start, so the join page, the gateway URL
-  # and the Lambda below keep working after a restart. Free while attached to a running host.
+  # and the Lambda below keep working after a restart. Billed like any public IPv4 address
+  # (the same as the address the host had before); released when the stack is deleted.
   HostAddress:
     Type: AWS::EC2::EIP
     Properties:
