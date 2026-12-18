@@ -23,7 +23,9 @@
 set -euo pipefail
 
 # Not in a git checkout (a container image has no .git)? Use this script's own location.
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# (The fallback is grouped: without the parentheses, `a || cd b && pwd` also runs pwd after a
+# successful git call, REPO_ROOT holds two lines, and no migration file is found.)
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd))"
 shopt -s nullglob
 
 # Pass 1: validate before touching the database. 001 is exempt from the
