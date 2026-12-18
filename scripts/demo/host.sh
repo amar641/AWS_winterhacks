@@ -16,6 +16,8 @@
 #   --chain-api   also give the chain API (port 8090) a public address
 #   --providers N local providers to start (default 7)
 #   --advertise-host IP  this machine's address for its own providers (default: autodetect)
+#   --external-db  use the Postgres named by PGHOST/PGPORT/PGMIGRATORUSER/PGMIGRATORPASSWORD
+#                 (for example Amazon RDS, with PGSSLMODE=require) instead of starting one in Docker
 #
 # in the same terminal first; this script passes them through untouched. A RocksDB build
 # environment (CGO_LDFLAGS with -lrocksdb) is kept; otherwise the pure-Go engine is used.
@@ -34,7 +36,7 @@ LOG_DIR="$HOST_DIR/logs"
 PID_FILE="$HOST_DIR/pids"
 
 ADVERTISE_HOST=""; NAME="Vyomanaut network"; PROVIDERS=7; LOCAL=0; CHAIN=0; STOP=0; PORT=8080; RELAY_PORT=30300
-SERVER_IP=""; DOMAIN=
+SERVER_IP=""; DOMAIN=; EXTERNAL_DB=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --name) NAME="$2"; shift 2 ;;
@@ -44,6 +46,7 @@ while [[ $# -gt 0 ]]; do
     --chain-api) CHAIN=1; shift ;;
     --server) SERVER_IP="$2"; shift 2 ;;
     --domain) DOMAIN="$2"; shift 2 ;;
+    --external-db) EXTERNAL_DB=1; shift ;;
     --stop) STOP=1; shift ;;
     -h | --help) sed -n 2,20p "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -83,9 +86,19 @@ wait_for() { # log, pattern, what
 need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is not installed. $2"; }
 
 need go "See README 4.1."
-need docker "See README 4.1."
 need psql "See README 4.1."
-docker info >/dev/null 2>&1 || fail "Docker is not running."
+if [[ $EXTERNAL_DB -eq 0 ]]; then
+  need docker "See README 4.1."
+  docker info >/dev/null 2>&1 || fail "Docker is not running."
+else
+  [[ -n "${PGHOST:-}" ]] || fail "--external-db needs PGHOST set to the database's address."
+  [[ -n "${PGMIGRATORUSER:-}" && -n "${PGMIGRATORPASSWORD:-}" ]] \
+    || fail "--external-db needs PGMIGRATORUSER and PGMIGRATORPASSWORD (the database's admin login)."
+  export PGDATABASE="${VYOMANAUT_DEMO_DATABASE:-vyomanaut_demo}"
+  # The app role's password: kept the same across restarts when set, otherwise a fresh one per run.
+  export PGAPPPASSWORD="${PGAPPPASSWORD:-$(openssl rand -hex 16)}"
+  export PGSSLMODE="${PGSSLMODE:-require}"
+fi
 [[ -n "$DOMAIN" && -z "$SERVER_IP" ]] && fail "--domain needs --server <public IP>."
 if [[ -n "$SERVER_IP" ]]; then
   [[ "$SERVER_IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "--server takes this machine's public IPv4 address, not '$SERVER_IP'."
@@ -95,8 +108,12 @@ fi
 # A public server must keep Postgres private (see that file); everywhere else the dev compose is fine.
 COMPOSE=deployments/dev/docker-compose.yml
 [[ -n "$SERVER_IP" ]] && COMPOSE=deployments/server/docker-compose.yml
-say "Starting Postgres in Docker"
-docker compose -f "$COMPOSE" up -d --wait postgres
+if [[ $EXTERNAL_DB -eq 1 ]]; then
+  say "Using the external database at $PGHOST (database $PGDATABASE, sslmode $PGSSLMODE)"
+else
+  say "Starting Postgres in Docker"
+  docker compose -f "$COMPOSE" up -d --wait postgres
+fi
 
 say "Starting the relay on port $RELAY_PORT"
 if [[ "${CGO_LDFLAGS:-}" != *rocksdb* ]]; then eval "$(scripts/release/purego_env.sh)"; fi
