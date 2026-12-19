@@ -185,6 +185,117 @@ layer and are not part of this network.
 If something goes wrong, the **Home** tab shows the provider's own output. If the operator
 restarted the network, the app says so; tap **Register again** and enter a new code.
 
+## Run your own network
+
+Anyone can run a network with this repository: your machine becomes the coordinator, with your
+own admin key, your own gateway keys and your own providers. Nothing of ours is needed.
+
+### What a network needs
+
+| Piece | Why |
+| --- | --- |
+| A host with a public address (or a laptop with tunnels) | Runs the coordinator, join desk, relay and S3 gateway |
+| Postgres | The coordinator's database: Docker on the host, or Amazon RDS |
+| Go 1.26+, `psql` (and Docker unless you use RDS) | `host.sh` builds and starts everything from source |
+| Ports 8080, 30300 and 9000 open | Join page and API, relay, S3 gateway |
+| At least 5 ACTIVE providers | Uploads are refused below that. The host starts 7 local demo providers by default, so a fresh network can store files on its own while real devices join |
+
+### Option A: on AWS with the template (what we run)
+
+```bash
+cd deployments/aws
+sam build
+sam deploy --guided   # stack name, region, key pair, VPC, two subnets, passwords
+```
+
+`sam deploy --guided` asks for these parameters:
+
+| Parameter | What to give |
+| --- | --- |
+| `KeyPairName` | An EC2 key pair for SSH |
+| `AdminCidr` | Who may SSH: your own IP as `x.x.x.x/32` (the default `0.0.0.0/0` lets anyone try) |
+| `InstanceType` | `t3.small` by default |
+| `DbPassword` | RDS master password, 12+ characters |
+| `GatewayAccessKey`, `GatewaySecretKey` | The S3 gateway's keys (secret 16+ characters); data owners use these |
+| `GatewayBucket` | The bucket the intake Lambda writes to, `winter` by default |
+| `VpcId`, `SubnetIds` | A VPC and two subnets in different zones |
+
+Then SSH to the host once and install the network as a boot service:
+
+```bash
+git clone https://github.com/amar641/AWS_winterhacks && cd AWS_winterhacks
+sudo bash scripts/deploy/server_setup.sh --ip <HOST> --no-firewall
+sudo bash scripts/deploy/aws_autostart.sh
+```
+
+From then on the network starts at every boot against RDS, and sends its numbers to CloudWatch
+every minute. The stack outputs give the join page, the gateway URL, the intake bucket and the
+dashboard. Details, logs and teardown: [`deployments/aws/README.md`](deployments/aws/README.md).
+Mind the cost: the stack runs an EC2 instance, an RDS instance and an Elastic IP; delete the
+stack when you are done (`sam delete`).
+
+### Option B: any Linux server or VM
+
+```bash
+git clone https://github.com/amar641/AWS_winterhacks && cd AWS_winterhacks
+sudo bash scripts/deploy/server_setup.sh --ip <PUBLIC_IP>     # installs Go, Docker, psql and git; opens 8080 and 30300 in ufw
+sudo ufw allow 9000/tcp                                       # only if you turn on the S3 gateway
+
+# Optional: turn on the S3 gateway
+export VYOMANAUT_S3_ADDR=:9000
+export VYOMANAUT_S3_ACCESS_KEY=<choose-an-access-key>
+export VYOMANAUT_S3_SECRET_KEY=<choose-a-long-secret>
+
+scripts/demo/host.sh --server <PUBLIC_IP> --name "My network"
+```
+
+To use an external Postgres such as Amazon RDS instead of Docker, set these first and add
+`--external-db`:
+
+```bash
+export PGHOST=<db-host> PGPORT=5432 PGSSLMODE=require
+export PGMIGRATORUSER=<db-admin-user> PGMIGRATORPASSWORD=<db-admin-password>
+scripts/demo/host.sh --server <PUBLIC_IP> --external-db --name "My network"
+```
+
+### Option C: from your own laptop
+
+No server needed: free public tunnels (Cloudflare and bore.pub, no account) give your laptop a
+public address while the script runs.
+
+```bash
+scripts/demo/host.sh --name "My network"           # macOS / Linux; needs Go, Docker, psql, cloudflared, bore
+pwsh scripts/demo/host.ps1 -Name "My network"      # Windows; needs PowerShell 7, Go, Docker Desktop
+```
+
+Add `--local` (`-Local` on Windows) to skip the tunnels when everyone is on the same Wi-Fi.
+
+### After it starts
+
+The script prints the join page, the relay address and the **admin key**, and opens the QR screen
+and your join desk. Then follow [Server side: the operator](#server-side-the-operator): wait for 5
+ACTIVE providers, show the QR, read out codes, and share the gateway keys privately.
+Stop everything with `scripts/demo/host.sh --stop`.
+
+### Settings
+
+| Variable | What it does |
+| --- | --- |
+| `VYOMANAUT_S3_ADDR` | Where the S3 gateway listens, for example `:9000`. Unset: no gateway |
+| `VYOMANAUT_S3_ACCESS_KEY`, `VYOMANAUT_S3_SECRET_KEY` | The gateway's keys. Both are needed, or the gateway stays off |
+| `VYOMANAUT_S3_MAX_BYTES` | A lower object size limit than the default 25 MB |
+| `VYOMANAUT_NETWORK_NAME` | The name shown on the join page and in the app (`--name` sets it too) |
+| `VYOMANAUT_DOWNLOADS_DIR` | Folder the join page serves the app and provider files from (`host.sh` uses `dist/`) |
+| `VYOMANAUT_RELEASE_BASE` | Where downloads missing from that folder are fetched from |
+| `VYOMANAUT_DESK_OWNER_DIR` | Where the join desk's built-in data owner keeps its keys (temp folder by default) |
+| `PGHOST`, `PGPORT`, `PGSSLMODE`, `PGMIGRATORUSER`, `PGMIGRATORPASSWORD` | The external database, with `--external-db` |
+| `PGAPPPASSWORD` | The app's database role password; keep it set to reuse it across restarts |
+| `VYOMANAUT_PROVIDERS`, `VYOMANAUT_PUBLIC_IP` | On the AWS boot service: demo providers to start (7) and the public address (read from instance metadata when unset) |
+
+`host.sh --providers N` changes how many local demo providers start. Keep real secrets (admin
+key, database passwords, gateway secret) out of the repository; put them in environment
+variables or `/etc/vyomanaut/network.env` on the host.
+
 ## Layout
 
 | Path | What |
