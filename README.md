@@ -151,6 +151,40 @@ both steps: `scripts/demo/join.sh http://<HOST>:8080 --relay-addrs <HOST>:30300`
 or `pwsh scripts/demo/join.ps1 http://<HOST>:8080 -RelayAddrs <HOST>:30300` (Windows). Running
 the script again with the same data folder resumes instead of registering again.
 
+### Android app, step by step
+
+The provider app comes from the earlier
+[Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH) project (see
+[Credits](#credits)). It bundles the same Go provider that is in `cmd/provider` and runs it in the
+background. Android 8 or newer, 64-bit phones only (almost every phone since 2019).
+
+These steps leave out that app's crypto parts (wallet, on-chain escrow and payouts), which this
+project does not use.
+
+1. **Scan and install.** Scan the operator's QR code with the camera, or open
+   `http://<HOST>:8080/join`. Tap **Download the app**, and allow your browser to install apps
+   when Android asks.
+2. **Open in the app.** Back on the join page, tap **Open in the app**. The network's address and
+   relay are filled in for you. (By hand: on the **Network** tab enter `http://<HOST>:8080`, leave
+   **Relay** empty, and tap **Save and test connection**. You should see *Coordinator reachable*.)
+3. **Phone number.** On the **Network** tab, enter your number with the country code
+   (`+91...`). Each number can register once per network.
+4. **Storage tab.** Choose how much space to lend, from 1 GB up to 10% of your free space, and
+   save.
+5. **Home tab, "Before you start".** Tap **Allow background running** and accept. On Xiaomi,
+   OPPO, vivo, realme, Samsung, OnePlus or Huawei phones, also follow the extra steps shown
+   there, because these makers stop background apps more aggressively.
+6. **Register.** Tap **Register this phone**, ask the operator for your 6-digit code, and enter
+   it. The provider starts by itself and the status turns **online**.
+7. **Leave it running.** A notification shows it is working. Plugging in helps but is not
+   required.
+
+Skip the **Payments** tab: its wallet and escrow parts belong to the earlier project's chain
+layer and are not part of this network.
+
+If something goes wrong, the **Home** tab shows the provider's own output. If the operator
+restarted the network, the app says so; tap **Register again** and enter a new code.
+
 ## Layout
 
 | Path | What |
@@ -173,6 +207,14 @@ Needs Go 1.26 or newer.
 go build ./...
 go test ./...
 ```
+
+## Credits
+
+- The storage network (encryption, erasure coding, provider daemon, relay, coordinator, owner
+  client and join desk) and the **Android provider app** come from
+  [Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH), MIT License,
+  copyright 2026 Aryan Singh and Amaresh Singh (Vyomanaut Labs). The app steps above are adapted
+  from that project's README, without its wallet and chain parts.
 
 ## AI tools used
 
