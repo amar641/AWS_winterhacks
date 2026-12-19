@@ -1,0 +1,51 @@
+# Builds every download the join page offers (PC providers, clients, relays and the Android app)
+# and publishes them as a GitHub release. The coordinator falls back to
+# https://github.com/amar641/AWS_winterhacks/releases/latest/download/<file> for any file its
+# dist/ folder does not have, so a release makes the join page's downloads work on any host.
+#
+# Run it from the Actions tab (Run workflow), or push a tag such as v1.0.0.
+name: Release downloads
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create or update
+        default: downloads
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build the binaries and the Android app
+        run: scripts/release/build_release.sh --apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Downloads ($TAG)" \
+              --notes "Provider app and PC programs for the join page. Built from ${GITHUB_SHA::7}." --latest
+          fi
