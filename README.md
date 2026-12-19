@@ -12,15 +12,6 @@ Built for **AWS Winter Hacks** (WeMakeDevs and AWS Builder Center, 17 to 20 Dece
 
 > Status: under construction during the event. The sections below grow with each commit.
 
-## Background
-
-This project builds on Vyomanaut, the decentralised storage network the author, Amaresh Singh,
-wrote before the event. The storage network itself (encryption, erasure coding, the provider
-daemon, the coordinator, the owner client and the join desk) comes from that earlier work and
-makes up the first commits of this repository. The Android provider app and the blockchain layer
-(payout escrow and public audit records) of that earlier work are not part of this repository yet.
-Everything listed under "Built during the event" was written between 17 and 20 December 2026.
-
 ## Built during the event
 
 Updated with every commit.
