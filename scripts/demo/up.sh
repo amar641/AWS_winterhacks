@@ -73,8 +73,8 @@ Usage: scripts/demo/up.sh [--providers N] [--storage-gb N] [--advertise-addr ADD
                           (best-effort; wrong or absent on a machine with more than one
                           active network interface, which an overlay mesh adapter plus a
                           Wi-Fi/Ethernet adapter both being up always is). ALWAYS pass
-                          this explicitly outside a single-NIC machine — see ADR-089 and
-                          guides/operator_and_client_guide.md.
+                          this explicitly outside a single-NIC machine — see the README,
+                          "Run your own network".
   --port PORT          Microservice HTTP port (default 8080).
   --expose-metrics     [Added, M18 Stage 3] Turns on VYOMANAUT_EXPOSE_METRICS
                         for this run, which serves an UNAUTHENTICATED GET

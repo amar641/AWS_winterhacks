@@ -7,7 +7,7 @@
 #
 # It installs Docker, Go (the version go.mod asks for), psql and git, puts a Caddy proxy in front of
 # the coordinator when you give a name (a free Let's Encrypt certificate, no account), and opens
-# only the ports the network needs. Run it from a clone of the repo. Then follow guides/deploy_server.md.
+# only the ports the network needs. Run it from a clone of the repo. Then follow the README, "Run your own network".
 #
 #   --ip IP          this machine's PUBLIC IPv4 address (required)
 #   --domain NAME    https name that already points at --ip
@@ -81,7 +81,6 @@ cat <<DONE
 
 [setup] Done. Log out and back in once (so the docker group applies), then, from the repo:
 
-  eval "\$(scripts/demo/chain_env.sh)"     # only if the chain keys are in ~/vyoma-keys
   setsid nohup scripts/demo/host.sh --name "Vyomanaut" --server $IP ${DOMAIN:+--domain $DOMAIN }>~/host.log 2>&1 </dev/null &
   tail -f ~/host.log
 

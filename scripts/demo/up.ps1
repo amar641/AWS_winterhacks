@@ -30,7 +30,7 @@ param(
     # happens to list first. On a machine running Tailscale/ZeroTier/etc.
     # that choice is silently wrong until the first volunteer tries to
     # connect. ALWAYS pass this explicitly outside a single-NIC machine —
-    # see ADR-089 and guides/operator_and_client_guide.md.
+    # see the README, "Run your own network".
     [string]$AdvertiseHost = "",
     [int]$Port = 8080
 )

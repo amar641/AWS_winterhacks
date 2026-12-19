@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 # scripts/demo/host.ps1 — host a Vyomanaut network from this Windows laptop with one command.
 #
-#   pwsh scripts/demo/host.ps1 -Name "ETHGlobal demo"
+#   pwsh scripts/demo/host.ps1 -Name "Winter on my device"
 #
 # It starts, in order:
 #   1. Postgres in Docker (deployments/dev/docker-compose.yml)
@@ -106,7 +106,7 @@ function Get-LanIp {
 
 # ── 0. tools ──────────────────────────────────────────────────────────────
 foreach ($t in "go", "docker") {
-    if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { Fail "$t is not installed (see README section 4.1)." }
+    if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { Fail "$t is not installed (see the README, Run your own network)." }
 }
 docker info *> $null
 if ($LASTEXITCODE -ne 0) { Fail "Docker is not running. Start Docker Desktop, wait for it to say 'running', then try again." }
@@ -211,7 +211,7 @@ if ($Local) {
 $env:VYOMANAUT_NETWORK_NAME = $Name
 $env:VYOMANAUT_DOWNLOADS_DIR = Join-Path $RepoRoot "dist"
 if (-not (Test-Path (Join-Path $env:VYOMANAUT_DOWNLOADS_DIR "vyomanaut-provider-android.apk"))) {
-    Say "Note: dist\ has no app yet (scripts\release\build_release.ps1 builds it); downloads will come from GitHub releases."
+    Say "Note: dist\ has no app yet; downloads will come from GitHub releases (see the README)."
 }
 Say "Starting the coordinator and $Providers local providers (up.ps1). This takes a few minutes."
 & (Join-Path $ScriptDir "up.ps1") -Providers $Providers -StorageGB $StorageGB -AdvertiseHost $LanIp -Port $Port

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/demo/host.sh — host a Vyomanaut network from this Mac or Linux machine with one command.
 #
-#   scripts/demo/host.sh --name "ETHGlobal demo"
+#   scripts/demo/host.sh --name "Winter on my device"
 #
 # Starts Postgres (Docker), the relay, two free public tunnels (bore.pub for
 # the relay, a Cloudflare quick tunnel for the coordinator), the coordinator
@@ -10,7 +10,7 @@
 #   --local       no tunnels: only devices on this Wi-Fi can join
 #   --server IP   run as a PUBLIC SERVER (a cloud VM): no tunnels, IP is this machine's
 #                 public address. Join page at http://IP:8080 and relay at IP:30300.
-#                 Open those two ports (and 8090 with chains). See guides/deploy_server.md.
+#                 Open those two ports (and 8090 with chains). See README, "Run your own network".
 #   --domain NAME with --server: the coordinator's https name (scripts/deploy/server_setup.sh
 #                 puts a Caddy proxy in front). Join page at https://NAME.
 #   --chain-api   also give the chain API (port 8090) a public address
@@ -18,12 +18,10 @@
 #   --advertise-host IP  this machine's address for its own providers (default: autodetect)
 #   --external-db  use the Postgres named by PGHOST/PGPORT/PGMIGRATORUSER/PGMIGRATORPASSWORD
 #                 (for example Amazon RDS, with PGSSLMODE=require) instead of starting one in Docker
-#
-# in the same terminal first; this script passes them through untouched. A RocksDB build
-# environment (CGO_LDFLAGS with -lrocksdb) is kept; otherwise the pure-Go engine is used.
+#                 Builds use the pure-Go storage engine, so no C toolchain is needed.
 #   --stop        stop everything
 #
-# Needs Go, Docker and psql (README 4.1), plus cloudflared and bore:
+# Needs Go, Docker and psql (README, "Run your own network"), plus cloudflared and bore:
 #   macOS: brew install cloudflared bore-cli
 #   Linux: see https://github.com/cloudflare/cloudflared and https://github.com/ekzhang/bore
 set -euo pipefail
@@ -85,10 +83,10 @@ wait_for() { # log, pattern, what
 }
 need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is not installed. $2"; }
 
-need go "See README 4.1."
-need psql "See README 4.1."
+need go "See the README, Run your own network."
+need psql "See the README, Run your own network."
 if [[ $EXTERNAL_DB -eq 0 ]]; then
-  need docker "See README 4.1."
+  need docker "See the README, Run your own network."
   docker info >/dev/null 2>&1 || fail "Docker is not running."
 else
   [[ -n "${PGHOST:-}" ]] || fail "--external-db needs PGHOST set to the database's address."
@@ -116,7 +114,6 @@ else
 fi
 
 say "Starting the relay on port $RELAY_PORT"
-if [[ "${CGO_LDFLAGS:-}" != *rocksdb* ]]; then eval "$(scripts/release/purego_env.sh)"; fi
 go build -o "$HOST_DIR/relay" ./cmd/relay
 start_bg relay.log "$HOST_DIR/relay" --listen ":$RELAY_PORT" >/dev/null
 
@@ -183,8 +180,6 @@ ${VYOMANAUT_PUBLIC_CHAIN_API:+  Chain API:       $VYOMANAUT_PUBLIC_CHAIN_API
   Phones:   scan the QR, tap Download, then Open in the app.
   Laptops:  open $PUBLIC_URL/join and paste the one line it shows.
   Codes:    appear on your join desk; read them out.
-  Public page (optional): scripts/demo/site_pointer.sh, then commit and push site/coordinator.json
-                          so the public join page shows this network's QR.
 
   Admin key: $ADMIN_API_KEY
   Stop everything: scripts/demo/host.sh --stop
