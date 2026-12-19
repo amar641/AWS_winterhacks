@@ -25,6 +25,132 @@ Updated with every commit.
 | S3 intake bucket with a Lambda that tiers new objects onto the network, CloudWatch dashboard and alarm | Written, not yet deployed |
 | Chain confirmation layer for payouts and audit logs | Planned |
 
+## Use the network
+
+When a network is running, everything goes through one host. Below, `<HOST>` is that host's
+address. For our AWS network it is the host's Elastic IP, shown as `JoinPage` and `GatewayUrl`
+in the stack outputs.
+
+| Address | Who uses it | What it is |
+| --- | --- | --- |
+| `http://<HOST>:8080/join` | Storage providers | Join page: QR code, app download, one-line install for PCs |
+| `http://<HOST>:8080/join/screen` | The operator | The same QR, large, for a projector or a second screen |
+| `http://<HOST>:8080/join/desk` | The operator | Join desk, locked with the admin key: join codes, devices online, a built-in data owner |
+| `<HOST>:30300` | Providers' devices | Relay, so phones and PCs behind home routers or college firewalls stay reachable |
+| `http://<HOST>:9000` | Data owners | S3-compatible gateway (signed requests only) |
+
+The network is invite-only. Anyone who registers, as a provider or as a data owner, needs a
+6-digit code from the operator's join desk. A code works once, for 10 minutes.
+
+### Server side: the operator
+
+On the AWS host the network starts by itself at every boot (see
+[`deployments/aws/README.md`](deployments/aws/README.md)). After a start:
+
+1. **Watch it come up:** `sudo tail -f /var/log/vyomanaut-network.log`.
+2. **Open the join desk** at `http://<HOST>:8080/join/desk` and unlock it with the admin key:
+   `sudo grep ADMIN_KEY /etc/vyomanaut/network.env`. Never share this key.
+3. **Wait for 5 ACTIVE providers.** New providers are vetted first (about 5 to 10 minutes after
+   the start). Uploads are refused until at least 5 are ACTIVE. The host's own 7 demo providers
+   get there by themselves; watch them with
+   `source /tmp/vyomanaut-demo/env; $BIN_DIR/operator watch --mode=demo --microservice-url=$MICROSERVICE_URL --admin-api-key=$ADMIN_API_KEY`.
+4. **Show the QR** (`/join/screen`) and **read out join codes** as they appear on the desk.
+5. **Make sure the downloads work.** The join page's app button and the PC install line fetch
+   files from the host's `dist/` folder (`vyomanaut-provider-android.apk`,
+   `provider-<os>-<arch>`), and fall back to this repository's GitHub releases. This repository
+   has no release yet, so either copy those files into `dist/` on the host, or add
+   `VYOMANAUT_RELEASE_BASE=https://github.com/vyomanaut-labs/Vyomanaut_For_ETH/releases/latest/download`
+   to `/etc/vyomanaut/network.env` and run `sudo systemctl restart vyomanaut-network`
+   (re-running `aws_autostart.sh` rewrites that file, so add it again after one).
+6. **Give data owners the gateway keys** (access key and secret key, chosen when the stack was
+   deployed) over a private channel. They are never written in this repository.
+
+Every restart is a fresh network: providers and data owners register again, and the desk's
+data owner is set up again.
+
+### Client side: data owners
+
+There are three ways to store files. All of them encrypt and split the file before any piece
+leaves for a device.
+
+**1. Any S3 tool, through the gateway.** Use the stock AWS CLI with the gateway's keys from the
+operator:
+
+```bash
+aws configure --profile winter
+#   AWS Access Key ID:     <GATEWAY_ACCESS_KEY>
+#   AWS Secret Access Key: <GATEWAY_SECRET_KEY>
+#   Default region name:   ap-south-1   (any region works; the gateway accepts it)
+
+aws --profile winter --endpoint-url http://<HOST>:9000 s3 mb s3://winter
+aws --profile winter --endpoint-url http://<HOST>:9000 s3 cp photo.jpg s3://winter/photo.jpg
+aws --profile winter --endpoint-url http://<HOST>:9000 s3 ls s3://winter
+aws --profile winter --endpoint-url http://<HOST>:9000 s3 cp s3://winter/photo.jpg back.jpg
+aws --profile winter --endpoint-url http://<HOST>:9000 s3 rm s3://winter/photo.jpg
+```
+
+SDKs work the same way: point `endpoint_url` at `http://<HOST>:9000` (boto3:
+`boto3.client("s3", endpoint_url="http://<HOST>:9000", ...)`). Limits for now: objects up to
+25 MB, PUT, GET, HEAD, DELETE and list only, and everyone with the same access key shares one
+owner key on the host. The gateway speaks plain HTTP, so the hop from your machine to the host is
+not encrypted; the file is encrypted on the host before it goes out to devices.
+
+**2. The command-line client, with your own keys.** The file is encrypted on your own machine,
+and only you hold the key. Build it with Go 1.26+ (`go build -o client ./cmd/client`), then:
+
+```bash
+URL=http://<HOST>:8080
+DIR="$HOME/.vyomanaut-owner"
+
+./client register --mode=demo --microservice-url=$URL --data-dir=$DIR   # asks for your phone number, the operator's code and a passphrase
+./client deposit  --mode=demo --microservice-url=$URL --data-dir=$DIR --amount-paise=1000000   # demo ledger credit, no real money
+./client upload   --mode=demo --microservice-url=$URL --data-dir=$DIR ./photo.jpg
+./client ls       --mode=demo --microservice-url=$URL --data-dir=$DIR   # shows each file's id
+./client retrieve --mode=demo --microservice-url=$URL --data-dir=$DIR -o ./back.jpg <file_id>
+./client rm       --mode=demo --microservice-url=$URL --data-dir=$DIR <file_id>
+```
+
+Keep the recovery phrase that `register` prints. It is the only way to get your files back on a
+new device (`./client recover`); nobody can reset it.
+
+**3. The S3 intake bucket on AWS.** Drop a file into the stack's real S3 intake bucket and a
+Lambda moves it onto the network through the gateway:
+`aws s3 cp photo.jpg s3://<INTAKE_BUCKET>/photo.jpg`. See
+[`deployments/aws/README.md`](deployments/aws/README.md).
+
+### Provider side: lend your device's space
+
+Providers keep encrypted pieces of other people's files and answer audits that prove they still
+have them. No account, no VPN and no port forwarding: the device connects out to the relay.
+
+- **Phones** scan the operator's QR code (or open `http://<HOST>:8080/join`), download the app
+  and join from it. Step by step: [Android app](#android-app-step-by-step).
+- **PCs** (Windows, macOS, Linux) open the same join page and paste the one line it shows:
+  - Windows (PowerShell): `irm http://<HOST>:8080/join/install.ps1 | iex`
+  - macOS or Linux (Terminal): `curl -fsSL http://<HOST>:8080/join/install.sh | sh`
+
+  It downloads the provider program, asks for your phone number, how many GB to lend and the
+  operator's 6-digit code, then starts. Keep the window open; run the same line again to restart.
+
+**PC by hand, with the provider CLI.** Build it from this repository (Go 1.26+, no C toolchain):
+
+```bash
+go build -o provider ./cmd/provider          # on Windows: go build -o provider.exe ./cmd/provider
+
+# Register once; it asks for the operator's 6-digit code
+./provider onboard --microservice-url=http://<HOST>:8080 --phone=+91XXXXXXXXXX \
+  --storage-gb=10 --data-dir="$HOME/.vyomanaut"
+
+# Start providing; keep it running
+./provider run --mode=demo --microservice-url=http://<HOST>:8080 --data-dir="$HOME/.vyomanaut" \
+  --declared-storage-gb=10 --relay-addrs=<HOST>:30300
+```
+
+Expect `daemon ready`, then a line that it reserved a slot on `<HOST>:30300`. Or let a script do
+both steps: `scripts/demo/join.sh http://<HOST>:8080 --relay-addrs <HOST>:30300` (macOS, Linux)
+or `pwsh scripts/demo/join.ps1 http://<HOST>:8080 -RelayAddrs <HOST>:30300` (Windows). Running
+the script again with the same data folder resumes instead of registering again.
+
 ## Layout
 
 | Path | What |
