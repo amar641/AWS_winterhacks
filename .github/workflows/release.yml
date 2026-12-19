@@ -33,7 +33,10 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - uses: android-actions/setup-android@v3
+      # The runner image already has the Android SDK (ANDROID_HOME) with its licences accepted;
+      # Gradle downloads any missing platform on its own.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 
       - name: Build the binaries and the Android app
         run: scripts/release/build_release.sh --apk
