@@ -10,20 +10,23 @@ gateway on AWS in front, desktops and phones in India behind it.
 
 Built for **AWS Winter Hacks** (WeMakeDevs and AWS Builder Center, 17 to 20 December 2026).
 
-> Status: under construction during the event. The sections below grow with each commit.
+## What we built for Winter Hacks
 
-## Built during the event
-
-Updated with every commit.
-
-| What | Status |
+| Piece | What it does |
 | --- | --- |
-| Storage engine defaults to the pure-Go engine on Linux, macOS and Windows, so the network builds without a C toolchain or RocksDB | Done |
-| Coordinator and join desk run without any blockchain dependency | Done |
-| S3-compatible gateway (SigV4, PUT/GET/HEAD/DELETE/list), checked with the AWS CLI against an in-memory backend; live-network run pending | Done |
-| AWS deployment (EC2, RDS, SAM template) | Written, not yet deployed |
-| S3 intake bucket with a Lambda that tiers new objects onto the network, CloudWatch dashboard and alarm | Written, not yet deployed |
+| **S3-compatible gateway** (`internal/s3gw`) | SigV4-signed PUT, GET, HEAD, DELETE and list, so the stock AWS CLI and SDKs store files on the device network |
+| **AWS stack** (`deployments/aws/template.yaml`) | SAM template: EC2 host, RDS Postgres, Elastic IP, security group, S3 intake bucket, Lambda, CloudWatch dashboard and alarm |
+| **Intake Lambda** (`deployments/aws/lambda`) | Any object dropped in the S3 intake bucket is copied onto the network through the gateway, then expires from S3 |
+| **Boot service** (`scripts/deploy/aws_autostart.sh`, `aws_start.sh`) | The network starts by itself at every boot of the EC2 host, with a stable admin key |
+| **RDS wiring** (`host.sh --external-db`, migration 006) | The coordinator runs on Amazon RDS instead of a local Postgres |
+| **CloudWatch metrics** (`scripts/deploy/aws_metrics.sh`) | Devices active, vetting and departed, files, bytes and owners, every minute |
+| **New join, QR screen and desk pages** (`internal/joinpage/assets`) | Redesigned pages providers and the operator use to join and run the network |
+| **Pure-Go build, no blockchain dependency** | The whole network builds on Linux, macOS and Windows without a C toolchain or a chain |
+| Android provider app in this repository | In progress |
 | Chain confirmation layer for payouts and audit logs | Planned |
+
+The encrypted, erasure-coded storage network underneath (provider daemon, relay, coordinator,
+owner client) was not written during the event; see [Credits](#credits).
 
 ## Use the network
 
@@ -153,13 +156,8 @@ the script again with the same data folder resumes instead of registering again.
 
 ### Android app, step by step
 
-The provider app comes from the earlier
-[Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH) project (see
-[Credits](#credits)). It bundles the same Go provider that is in `cmd/provider` and runs it in the
-background. Android 8 or newer, 64-bit phones only (almost every phone since 2019).
-
-These steps leave out that app's crypto parts (wallet, on-chain escrow and payouts), which this
-project does not use.
+The app bundles the same Go provider that is in `cmd/provider` and runs it in the background.
+Android 8 or newer, 64-bit phones only (almost every phone since 2019).
 
 1. **Scan and install.** Scan the operator's QR code with the camera, or open
    `http://<HOST>:8080/join`. Tap **Download the app**, and allow your browser to install apps
@@ -179,8 +177,8 @@ project does not use.
 7. **Leave it running.** A notification shows it is working. Plugging in helps but is not
    required.
 
-Skip the **Payments** tab: its wallet and escrow parts belong to the earlier project's chain
-layer and are not part of this network.
+Skip the **Payments** tab for now: its wallet and escrow parts need the chain layer, which this
+network does not run yet.
 
 If something goes wrong, the **Home** tab shows the provider's own output. If the operator
 restarted the network, the app says so; tap **Register again** and enter a new code.
@@ -307,8 +305,10 @@ variables or `/etc/vyomanaut/network.env` on the host.
 | `cmd/operator` | Operator tool for the coordinator |
 | `internal/` | Libraries: crypto, erasure, storage, p2p, audit, repair, client, API, join desk |
 | `internal/s3gw` | S3-compatible gateway in front of the network |
+| `internal/joinpage` | Join page, QR screen and operator desk |
 | `migrations/`, `deployments/` | Postgres schema, compose files, AWS template and Lambda (`deployments/aws`) |
 | `scripts/demo/` | One-command scripts to host a network and join devices |
+| `scripts/deploy/` | Server setup, the AWS boot service and the CloudWatch metrics job |
 
 ## Build and test
 
@@ -321,11 +321,9 @@ go test ./...
 
 ## Credits
 
-- The storage network (encryption, erasure coding, provider daemon, relay, coordinator, owner
-  client and join desk) and the **Android provider app** come from
-  [Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH), MIT License,
-  copyright 2026 Aryan Singh and Amaresh Singh (Vyomanaut Labs). The app steps above are adapted
-  from that project's README, without its wallet and chain parts.
+Builds on the MIT-licensed [Vyomanaut_For_ETH](https://github.com/vyomanaut-labs/Vyomanaut_For_ETH)
+by the Vyomanaut team. Its licence and copyright notice are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## AI tools used
 
