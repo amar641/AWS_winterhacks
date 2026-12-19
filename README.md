@@ -22,7 +22,8 @@ Built for **AWS Winter Hacks** (WeMakeDevs and AWS Builder Center, 17 to 20 Dece
 | **CloudWatch metrics** (`scripts/deploy/aws_metrics.sh`) | Devices active, vetting and departed, files, bytes and owners, every minute |
 | **New join, QR screen and desk pages** (`internal/joinpage/assets`) | Redesigned pages providers and the operator use to join and run the network |
 | **Pure-Go build, no blockchain dependency** | The whole network builds on Linux, macOS and Windows without a C toolchain or a chain |
-| Android provider app in this repository | In progress |
+| **Android provider app** (`android/`) | Phones scan the QR, install the app and lend space; it bundles this repo's `cmd/provider` |
+| **Downloads for the join page** (`scripts/release/build_release.sh`, "Release downloads" workflow) | Builds the PC providers for Windows, macOS and Linux and the Android app, into `dist/` or as a GitHub release |
 | Chain confirmation layer for payouts and audit logs | Planned |
 
 The encrypted, erasure-coded storage network underneath (provider daemon, relay, coordinator,
@@ -58,13 +59,12 @@ On the AWS host the network starts by itself at every boot (see
    get there by themselves; watch them with
    `source /tmp/vyomanaut-demo/env; $BIN_DIR/operator watch --mode=demo --microservice-url=$MICROSERVICE_URL --admin-api-key=$ADMIN_API_KEY`.
 4. **Show the QR** (`/join/screen`) and **read out join codes** as they appear on the desk.
-5. **Make sure the downloads work.** The join page's app button and the PC install line fetch
-   files from the host's `dist/` folder (`vyomanaut-provider-android.apk`,
-   `provider-<os>-<arch>`), and fall back to this repository's GitHub releases. This repository
-   has no release yet, so either copy those files into `dist/` on the host, or add
-   `VYOMANAUT_RELEASE_BASE=https://github.com/vyomanaut-labs/Vyomanaut_For_ETH/releases/latest/download`
-   to `/etc/vyomanaut/network.env` and run `sudo systemctl restart vyomanaut-network`
-   (re-running `aws_autostart.sh` rewrites that file, so add it again after one).
+5. **Make sure the downloads work.** The join page's app button and the PC install line ask the
+   host for `vyomanaut-provider-android.apk` and `provider-<os>-<arch>`. The host serves them
+   from `dist/` in its repo folder; a file missing there is fetched from this repository's latest
+   GitHub release, which the "Release downloads" workflow builds (Actions tab, Run workflow). To
+   serve the PC programs from the host itself instead, build them there (pure Go, a minute or
+   two, no restart needed): `scripts/release/build_release.sh`.
 6. **Give data owners the gateway keys** (access key and secret key, chosen when the stack was
    deployed) over a private channel. They are never written in this repository.
 
@@ -284,7 +284,7 @@ Stop everything with `scripts/demo/host.sh --stop`.
 | `VYOMANAUT_S3_MAX_BYTES` | A lower object size limit than the default 25 MB |
 | `VYOMANAUT_NETWORK_NAME` | The name shown on the join page and in the app (`--name` sets it too) |
 | `VYOMANAUT_DOWNLOADS_DIR` | Folder the join page serves the app and provider files from (`host.sh` uses `dist/`) |
-| `VYOMANAUT_RELEASE_BASE` | Where downloads missing from that folder are fetched from |
+| `VYOMANAUT_RELEASE_BASE` | Where downloads missing from that folder are fetched from (this repository's latest release by default) |
 | `VYOMANAUT_DESK_OWNER_DIR` | Where the join desk's built-in data owner keeps its keys (temp folder by default) |
 | `PGHOST`, `PGPORT`, `PGSSLMODE`, `PGMIGRATORUSER`, `PGMIGRATORPASSWORD` | The external database, with `--external-db` |
 | `PGAPPPASSWORD` | The app's database role password; keep it set to reuse it across restarts |
@@ -309,6 +309,8 @@ variables or `/etc/vyomanaut/network.env` on the host.
 | `migrations/`, `deployments/` | Postgres schema, compose files, AWS template and Lambda (`deployments/aws`) |
 | `scripts/demo/` | One-command scripts to host a network and join devices |
 | `scripts/deploy/` | Server setup, the AWS boot service and the CloudWatch metrics job |
+| `scripts/release/` | Builds the join page's downloads into `dist/` |
+| `android/` | Android provider app (Kotlin, Jetpack Compose) |
 
 ## Build and test
 
